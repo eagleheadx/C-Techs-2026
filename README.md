@@ -1,2 +1,2 @@
 # C-Techs-2026
-Scripts from the BELL AVR 2026 competition for team C-Techs
+Auto scripts, CAD files, and other assets used during our 2026 season. Scripts not guaranteed to work on every drone.
