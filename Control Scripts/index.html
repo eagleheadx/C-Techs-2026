@@ -1,0 +1,639 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Electromagnet control</title>
+  <style>
+    :root {
+      font-family: Inter, system-ui, sans-serif;
+      color: #edf2f6;
+      background: #10171c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    #panel {
+      width: min(100%, 500px);
+      padding: clamp(24px, 6vw, 44px);
+      border: 1px solid #41515c;
+      border-radius: 20px;
+      background: #1a242b;
+    }
+    h1 { margin: 0; font-size: clamp(1.55rem, 5vw, 2rem); }
+    #mode { color: #b3c4ce; margin: 8px 0 26px; }
+    .readout {
+      background: #10171c;
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 14px;
+    }
+    .label { margin: 0; color: #b3c4ce; font-size: .9rem; }
+    #state { margin: 4px 0 0; font-size: 1.9rem; font-weight: 750; }
+    [data-mode="on"] #state { color: #ffcc78; }
+    [data-mode="off"] #state { color: #9fe5d0; }
+    button {
+      width: 100%;
+      min-height: 64px;
+      border: 0;
+      border-radius: 12px;
+      font: inherit;
+      font-weight: 750;
+      font-size: 1.1rem;
+      color: #0d2521;
+      background: #9fe5d0;
+      cursor: pointer;
+    }
+    [data-mode="on"] button { background: #ffcc78; color: #332205; }
+    button:disabled { background: #35444d; color: #d0dbe1; cursor: default; }
+    button:focus-visible { outline: 3px solid #edf2f6; outline-offset: 4px; }
+    #notice {
+      margin: 16px 0 0;
+      min-height: 2.7em;
+      color: #b3c4ce;
+      font-size: .875rem;
+      line-height: 1.5;
+    }
+:root {
+  --bg: #0c151a;
+  --panel: #142229;
+  --deep: #0f1b21;
+  --line: #34505b;
+  --ink: #ecf4f5;
+  --muted: #b7cbd1;
+  --mint: #a7f2d4;
+  --amber: #ffd58c;
+}
+body {
+  display: block;
+  padding: 0;
+  color: var(--ink);
+  background: var(--bg);
+}
+[hidden] { display: none !important; }
+.site-shell { max-width: 1300px; margin: 0 auto; padding: 22px clamp(16px, 4vw, 52px) 48px; }
+.site-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line); padding-bottom: 16px; }
+.site-header strong { font-size: 1.02rem; letter-spacing: .01em; }
+.tab-strip, .part-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+.tab-strip button, .part-picker button {
+  width: auto; min-height: 38px; padding: 6px 12px; border-radius: 7px;
+  border: 1px solid var(--line); background: var(--deep); color: var(--ink); font: inherit;
+}
+.tab-strip [aria-selected="true"], .part-picker [aria-pressed="true"] {
+  color: #09241b; background: var(--mint); border-color: var(--mint); font-weight: 650;
+}
+#control-panel { margin-top: clamp(32px, 9vw, 100px); }
+#panel { margin: 0 auto; }
+.guide-header { padding: 34px 0 22px; }
+.eyebrow { color: var(--mint); font: .78rem/1.3 ui-monospace, monospace; text-transform: uppercase; letter-spacing: .08em; }
+.guide-header h2 { font-size: clamp(2rem, 6vw, 3.65rem); margin: 8px 0 10px; letter-spacing: -.04em; line-height: 1.04; }
+.guide-header p, .guide-section p, .guide-section li { line-height: 1.55; }
+.guide-header > p:last-child, .guide-section > p { color: var(--muted); margin: 8px 0 18px; }
+.guide-section {
+  padding: clamp(14px, 3vw, 30px); margin-bottom: 20px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 13px;
+}
+.guide-section h3 { margin: 0; font-size: 1.45rem; }
+.part-picker { margin: 0 0 14px; }
+.part-picker button:hover { border-color: var(--mint); }
+.diagram-scroll {
+  overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; background-color: var(--deep);
+  background-image: radial-gradient(#34505b 1px, transparent 1px); background-size: 18px 18px;
+}
+.diagram-scroll:focus-visible, .tab-strip button:focus-visible, .part-picker button:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.schematic { display: block; min-width: 960px; width: 100%; height: auto; }
+.schematic [data-part] { cursor: pointer; }
+.positive { --wire: #ff9d83; }
+.regulated { --wire: #ffd280; }
+.return { --wire: #b9cad3; }
+.logic { --wire: #86c8ff; }
+.wire path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.wire .hit { stroke: transparent; stroke-width: 17; pointer-events: stroke; }
+.wire .trace { stroke: var(--wire); stroke-width: 2.7; pointer-events: none; }
+.wire.is-related .trace { stroke-width: 4.3; }
+.wire.is-current .trace, .wire:focus-visible .trace { stroke: #fff; stroke-width: 5; }
+.pin-hit { fill: transparent; }
+.pin-dot { fill: var(--wire); stroke: #0f1b21; stroke-width: 1.5; }
+.pin.is-related .pin-dot { stroke: #fff; }
+.pin.is-current .pin-dot, .pin:focus-visible .pin-dot { stroke: #fff; stroke-width: 3; }
+.board rect { fill: #182d36; stroke: #4b707e; stroke-width: 1.3; }
+.board.is-related rect { stroke: #92c0c4; stroke-width: 2; }
+.board.is-current rect, .board:focus-visible rect { fill: #20443e; stroke: var(--mint); stroke-width: 2.6; }
+.board text, .schematic-ink { pointer-events: none; }
+.board-title { fill: #eef7f8; font-size: 15px; font-weight: 700; }
+.board-note, .schematic-ink text { fill: #bdd1d8; font: 12px ui-monospace, monospace; }
+.schematic-ink path { fill: none; stroke: #bdd1d8; stroke-width: 2; }
+.schematic-ink circle, .junctions circle { fill: #bdd1d8; }
+.junctions { pointer-events: none; }
+.module-control rect, .module-control circle { fill: #101f26; stroke: #7d9ca7; stroke-width: 1.2; }
+.module-control text { fill: var(--mint); pointer-events: none; font: 11px ui-monospace, monospace; }
+.module-control.is-current rect, .module-control.is-current circle, .module-control:focus-visible rect, .module-control:focus-visible circle { stroke: var(--mint); stroke-width: 2; }
+.diagram-legend {
+  color: var(--muted); font-size: .83rem; list-style: none; padding: 0;
+  display: flex; flex-wrap: wrap; gap: 5px 18px; margin: 12px 0;
+}
+.diagram-legend i { display: inline-block; width: 13px; height: 3px; margin: 0 5px 3px 0; background: var(--wire); }
+.part-detail {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 20px;
+  padding: 16px; background: var(--deep); border-left: 3px solid var(--mint); border-radius: 5px;
+}
+.part-detail h4, .part-detail p { margin: 0; }
+.part-detail h4 { margin: 4px 0; font-size: 1.1rem; }
+#part-spec { color: var(--mint); font-size: .88rem; }
+#part-note { align-self: center; }
+.phases article { margin-top: 12px; padding: 14px 16px; background: var(--deep); border-radius: 8px; }
+.phases h4 { margin: 0 0 8px; font-size: 1.1rem; }
+.phases h4 span { display: inline-grid; place-items: center; background: var(--mint); color: #09241b; border-radius: 5px; width: 25px; height: 25px; margin-right: 5px; }
+.phases ol { padding-left: 24px; }
+.phases li { margin-bottom: 8px; }
+.phases code { color: var(--amber); }
+.guide-sources { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 2px 4px; font-size: .86rem; }
+.guide-sources a { color: var(--mint); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 660px) {
+  .site-header { align-items: flex-start; flex-direction: column; }
+  .part-detail { grid-template-columns: 1fr; gap: 9px; }
+}
+  </style>
+</head>
+<body>
+  <main class="site-shell">
+    <header class="site-header">
+      <strong>DEXI-5 Magnet</strong>
+      <div class="tab-strip" role="tablist" aria-label="Magnet pages">
+        <button id="control-tab" type="button" role="tab" aria-selected="true" aria-controls="control-panel">Control</button>
+        <button id="circuit-tab" type="button" role="tab" aria-selected="false" aria-controls="circuit-panel" tabindex="-1">Circuit &amp; build</button>
+      </div>
+    </header>
+    <section id="control-panel" role="tabpanel" aria-labelledby="control-tab">
+      <div id="panel">
+    <h1>Electromagnet control</h1>
+    <p id="mode">Connecting</p>
+    <div class="readout">
+      <p class="label">Relay command</p>
+      <p id="state" role="status">Unknown</p>
+    </div>
+    <button id="toggle" type="button" disabled>Control unavailable</button>
+    <p id="notice">Waiting for the controller.</p>
+      </div>
+    </section>
+<section id="circuit-panel" role="tabpanel" aria-labelledby="circuit-tab" hidden>
+  <header class="guide-header">
+    <p class="eyebrow">DEXI-5 · ARK Pi6X Flow</p>
+    <h2>Electromagnet circuit &amp; assembly</h2>
+    <p>Follow power from the 6S battery to the GDKEY converter, then trace the Pi signal to the relay.</p>
+  </header>
+  <section class="guide-section" aria-labelledby="schematic-title">
+    <h3 id="schematic-title">Interactive circuit</h3>
+    <p>Hover to trace a connection. Click, tap, or press Enter to keep it selected. Scroll the diagram sideways on narrow screens.</p>
+    <div class="part-picker" aria-label="Jump to a component">
+      <button type="button" data-part="battery">Battery</button>
+      <button type="button" data-part="split">XT60 split</button>
+      <button type="button" data-part="fuse">Fuse</button>
+      <button type="button" data-part="buck">GDKEY converter</button>
+      <button type="button" data-part="pi">Pi GPIO</button>
+      <button type="button" data-part="relay">Relay</button>
+      <button type="button" data-part="diode">Flyback diode</button>
+      <button type="button" data-part="magnet">Magnet</button>
+    </div>
+    <div class="diagram-scroll" tabindex="0" aria-label="Scrollable circuit diagram">
+      <svg class="schematic" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1130 558" role="group" aria-label="DEXI-5 magnet circuit with interactive components, terminals, and wires">
+<g class="wire positive" data-group="battery split" data-part="pack-pos" tabindex="0" role="button" aria-label="Battery positive to XT60 split">
+  <title>Battery positive to XT60 split</title><path class="hit" d="M164 122 H220"/><path class="trace" d="M164 122 H220"/>
+</g>
+<g class="wire return" data-group="battery split" data-part="pack-neg" tabindex="0" role="button" aria-label="Battery negative to XT60 split">
+  <title>Battery negative to XT60 split</title><path class="hit" d="M164 166 H220"/><path class="trace" d="M164 166 H220"/>
+</g>
+<g class="wire positive" data-group="split fuse" data-part="feed-pos" tabindex="0" role="button" aria-label="Accessory positive from split to fuse">
+  <title>Accessory positive from split to fuse</title><path class="hit" d="M345 122 H402"/><path class="trace" d="M345 122 H402"/>
+</g>
+<g class="wire positive" data-group="fuse buck" data-part="fused-pos" tabindex="0" role="button" aria-label="Fused positive to buck IN+">
+  <title>Fused positive to buck IN+</title><path class="hit" d="M507 122 H565"/><path class="trace" d="M507 122 H565"/>
+</g>
+<g class="wire return" data-group="split buck" data-part="feed-neg" tabindex="0" role="button" aria-label="Accessory return to buck IN−">
+  <title>Accessory return to buck IN−</title><path class="hit" d="M345 166 H565"/><path class="trace" d="M345 166 H565"/>
+</g>
+<g class="wire positive" data-group="split airframe" data-part="air-pos" tabindex="0" role="button" aria-label="Factory aircraft battery positive">
+  <title>Factory aircraft battery positive</title><path class="hit" d="M253 205 V244"/><path class="trace" d="M253 205 V244"/>
+</g>
+<g class="wire return" data-group="split airframe" data-part="air-neg" tabindex="0" role="button" aria-label="Factory aircraft battery negative">
+  <title>Factory aircraft battery negative</title><path class="hit" d="M308 205 V244"/><path class="trace" d="M308 205 V244"/>
+</g>
+<g class="wire regulated" data-group="buck relay" data-part="rail-pos" tabindex="0" role="button" aria-label="Regulated 12 V to relay DC+">
+  <title>Regulated 12 V to relay DC+</title><path class="hit" d="M748 122 H830"/><path class="trace" d="M748 122 H830"/>
+</g>
+<g class="wire regulated" data-group="buck relay" data-part="com-feed" tabindex="0" role="button" aria-label="Regulated 12 V branch to relay COM">
+  <title>Regulated 12 V branch to relay COM</title><path class="hit" d="M794 122 V28 H990 V56"/><path class="trace" d="M794 122 V28 H990 V56"/>
+</g>
+<g class="wire return" data-group="buck relay" data-part="rail-neg" tabindex="0" role="button" aria-label="Regulator negative to relay DC−">
+  <title>Regulator negative to relay DC−</title><path class="hit" d="M748 166 H790 V184 H830"/><path class="trace" d="M748 166 H790 V184 H830"/>
+</g>
+<g class="wire logic" data-group="pi relay" data-part="gpio-line" tabindex="0" role="button" aria-label="GPIO22 signal to relay IN">
+  <title>GPIO22 signal to relay IN</title><path class="hit" d="M594 254 H830"/><path class="trace" d="M594 254 H830"/>
+</g>
+<g class="wire return" data-group="buck pi relay diode magnet" data-part="ground-bus" tabindex="0" role="button" aria-label="Shared return along the accessory branch">
+  <title>Shared return along the accessory branch</title><path class="hit" d="M790 184 V246 M790 262 V534 H1020 V498"/><path class="trace" d="M790 184 V246 M790 262 V534 H1020 V498"/>
+</g>
+<g class="wire return" data-group="pi relay" data-part="gpio-return" tabindex="0" role="button" aria-label="Pi signal ground to shared return">
+  <title>Pi signal ground to shared return</title><path class="hit" d="M594 372 H790"/><path class="trace" d="M594 372 H790"/>
+</g>
+<g class="wire regulated" data-group="relay magnet diode" data-part="switched" tabindex="0" role="button" aria-label="Normally open relay output to magnet positive">
+  <title>Normally open relay output to magnet positive</title><path class="hit" d="M1078 244 H1103 V344 H946 V397"/><path class="trace" d="M1078 244 H1103 V344 H946 V397"/>
+</g>
+<g class="wire regulated" data-group="diode magnet" data-part="diode-top" tabindex="0" role="button" aria-label="Flyback diode cathode to switched positive">
+  <title>Flyback diode cathode to switched positive</title><path class="hit" d="M946 366 H870 V403"/><path class="trace" d="M946 366 H870 V403"/>
+</g>
+<g class="wire return" data-group="diode magnet" data-part="diode-bottom" tabindex="0" role="button" aria-label="Flyback diode anode to negative return">
+  <title>Flyback diode anode to negative return</title><path class="hit" d="M870 449 V534"/><path class="trace" d="M870 449 V534"/>
+</g>
+<g class="board" data-group="battery" data-part="battery" tabindex="0" role="button" aria-label="6S flight battery">
+  <title>6S flight battery</title><rect x="26" y="75" width="138" height="130" rx="8"/><text class="board-title" x="40" y="101">6S battery</text><text class="board-note" x="40" y="123">25.2 V max</text><text class="board-note" x="40" y="182">Approved pack</text>
+</g>
+<g class="board" data-group="split" data-part="split" tabindex="0" role="button" aria-label="XT60 power split">
+  <title>XT60 power split</title><rect x="220" y="75" width="125" height="130" rx="8"/><text class="board-title" x="234" y="101">XT60 split</text><text class="board-note" x="234" y="122">Shared pack</text><text class="board-note" x="234" y="183">Factory leg ↓</text>
+</g>
+<g class="board" data-group="fuse" data-part="fuse" tabindex="0" role="button" aria-label="Accessory branch fuse">
+  <title>Accessory branch fuse</title><rect x="402" y="100" width="105" height="44" rx="8"/><text class="board-title" x="416" y="128">F1 · fuse</text>
+</g>
+<g class="board" data-group="buck" data-part="buck" tabindex="0" role="button" aria-label="GDKEY LM2596 converter">
+  <title>GDKEY LM2596 converter</title><rect x="565" y="75" width="183" height="135" rx="8"/><text class="board-title" x="579" y="101">GDKEY LM2596</text><text class="board-note" x="579" y="182">Screw terminals · 12 V</text>
+</g>
+<g class="board" data-group="airframe" data-part="airframe" tabindex="0" role="button" aria-label="Factory aircraft power">
+  <title>Factory aircraft power</title><rect x="207" y="244" width="146" height="66" rx="8"/><text class="board-title" x="221" y="271">Aircraft power</text><text class="board-note" x="221" y="292">Factory power input</text>
+</g>
+<g class="board" data-group="pi" data-part="pi" tabindex="0" role="button" aria-label="ARK Pi6X Flow Pi GPIO">
+  <title>ARK Pi6X Flow Pi GPIO</title><rect x="390" y="225" width="204" height="183" rx="8"/><text class="board-title" x="404" y="250">ARK Pi6X Flow</text><text class="board-note" x="404" y="274">Pi GPIO · JST-GH</text><text class="board-note" x="404" y="368">Pin 6 GND</text><text class="board-note" x="404" y="390">Pin 1 (5 V) unused</text>
+</g>
+<g class="board" data-group="relay" data-part="relay" tabindex="0" role="button" aria-label="DIYables 12 V relay">
+  <title>DIYables 12 V relay</title><rect x="830" y="56" width="248" height="241" rx="8"/><text class="board-title" x="844" y="85">DIYables relay</text><text class="board-note" x="844" y="108">HIGH trigger · 12 V coil</text><text class="board-note" x="844" y="125">DC+</text><text class="board-note" x="844" y="184">DC−</text><text class="board-note" x="844" y="258">IN</text><text class="board-note" x="844" y="281">NC unused</text>
+</g>
+<g class="board" data-group="magnet" data-part="magnet" tabindex="0" role="button" aria-label="TOMSHIELE 12 V electromagnet">
+  <title>TOMSHIELE 12 V electromagnet</title><rect x="897" y="397" width="181" height="101" rx="8"/><text class="board-title" x="911" y="430">TOMSHIELE</text><text class="board-note" x="911" y="453">12 V electromagnet</text><text class="board-note" x="911" y="476">TS-P20/15-DC12V</text>
+</g>
+<g class="board" data-group="diode" data-part="diode" tabindex="0" role="button" aria-label="Flyback diode 1N5822">
+  <title>Flyback diode 1N5822</title><rect x="851" y="403" width="38" height="46" rx="8"/>
+</g>
+
+<g class="module-control" data-group="buck" data-part="buck-display" tabindex="0" role="button" aria-label="GDKEY LED voltmeter">
+  <title>GDKEY LED voltmeter</title><rect x="611" y="127" width="45" height="20" rx="3"/><text x="620" y="141">12.0</text>
+</g>
+<g class="module-control" data-group="buck" data-part="buck-trim" tabindex="0" role="button" aria-label="GDKEY adjustment screw">
+  <title>GDKEY adjustment screw</title><rect x="663" y="127" width="24" height="20" rx="3"/><text x="672" y="141">−</text>
+</g>
+<g class="module-control" data-group="buck" data-part="buck-button" tabindex="0" role="button" aria-label="GDKEY display button">
+  <title>GDKEY display button</title><circle cx="703" cy="137" r="9"/><text x="700" y="141">•</text>
+</g>
+<g class="schematic-ink" aria-hidden="true">
+  <text x="530" y="248">GPIO22</text><text x="540" y="366">GND</text>
+  <text x="574" y="117">IN+</text><text x="574" y="161">IN−</text>
+  <text x="704" y="117">OUT+</text><text x="704" y="161">OUT−</text>
+  <text x="1000" y="75">COM</text><text x="1041" y="269">NO</text>
+  <text x="146" y="116">+</text><text x="146" y="160">−</text><text x="238" y="198">+</text><text x="315" y="198">−</text><text x="954" y="392">+</text><text x="1029" y="492">−</text><text x="853" y="390">D1</text>
+  <path d="M990 57 V153 L1033 184 M1048 204 V244 H1078"/>
+  <circle cx="1048" cy="204" r="3"/>
+  <path d="M870 403 V416 M860 416 H880 M861 435 H879 L870 418 Z M870 435 V449"/>
+</g>
+<g class="junctions" aria-hidden="true">
+  <circle cx="794" cy="122" r="4"/><circle cx="790" cy="184" r="4"/>
+  <circle cx="790" cy="372" r="4"/><circle cx="946" cy="366" r="4"/>
+  <circle cx="870" cy="534" r="4"/>
+</g>
+<g class="pin positive" data-group="battery" data-part="pack-pos" tabindex="0" role="button" aria-label="Battery positive">
+  <title>Battery positive</title><circle class="pin-hit" cx="164" cy="122" r="13"/><circle class="pin-dot" cx="164" cy="122" r="5"/>
+</g>
+<g class="pin return" data-group="battery" data-part="pack-neg" tabindex="0" role="button" aria-label="Battery negative">
+  <title>Battery negative</title><circle class="pin-hit" cx="164" cy="166" r="13"/><circle class="pin-dot" cx="164" cy="166" r="5"/>
+</g>
+<g class="pin positive" data-group="split" data-part="pack-pos" tabindex="0" role="button" aria-label="XT60 battery positive in">
+  <title>XT60 battery positive in</title><circle class="pin-hit" cx="220" cy="122" r="13"/><circle class="pin-dot" cx="220" cy="122" r="5"/>
+</g>
+<g class="pin return" data-group="split" data-part="pack-neg" tabindex="0" role="button" aria-label="XT60 battery negative in">
+  <title>XT60 battery negative in</title><circle class="pin-hit" cx="220" cy="166" r="13"/><circle class="pin-dot" cx="220" cy="166" r="5"/>
+</g>
+<g class="pin positive" data-group="split" data-part="feed-pos" tabindex="0" role="button" aria-label="XT60 accessory positive out">
+  <title>XT60 accessory positive out</title><circle class="pin-hit" cx="345" cy="122" r="13"/><circle class="pin-dot" cx="345" cy="122" r="5"/>
+</g>
+<g class="pin return" data-group="split" data-part="feed-neg" tabindex="0" role="button" aria-label="XT60 accessory return out">
+  <title>XT60 accessory return out</title><circle class="pin-hit" cx="345" cy="166" r="13"/><circle class="pin-dot" cx="345" cy="166" r="5"/>
+</g>
+<g class="pin positive" data-group="split" data-part="air-pos" tabindex="0" role="button" aria-label="XT60 aircraft positive out">
+  <title>XT60 aircraft positive out</title><circle class="pin-hit" cx="253" cy="205" r="13"/><circle class="pin-dot" cx="253" cy="205" r="5"/>
+</g>
+<g class="pin return" data-group="split" data-part="air-neg" tabindex="0" role="button" aria-label="XT60 aircraft negative out">
+  <title>XT60 aircraft negative out</title><circle class="pin-hit" cx="308" cy="205" r="13"/><circle class="pin-dot" cx="308" cy="205" r="5"/>
+</g>
+<g class="pin positive" data-group="airframe" data-part="air-pos" tabindex="0" role="button" aria-label="Factory aircraft positive input">
+  <title>Factory aircraft positive input</title><circle class="pin-hit" cx="253" cy="244" r="13"/><circle class="pin-dot" cx="253" cy="244" r="5"/>
+</g>
+<g class="pin return" data-group="airframe" data-part="air-neg" tabindex="0" role="button" aria-label="Factory aircraft negative input">
+  <title>Factory aircraft negative input</title><circle class="pin-hit" cx="308" cy="244" r="13"/><circle class="pin-dot" cx="308" cy="244" r="5"/>
+</g>
+<g class="pin positive" data-group="fuse" data-part="feed-pos" tabindex="0" role="button" aria-label="Fuse input">
+  <title>Fuse input</title><circle class="pin-hit" cx="402" cy="122" r="13"/><circle class="pin-dot" cx="402" cy="122" r="5"/>
+</g>
+<g class="pin positive" data-group="fuse" data-part="fused-pos" tabindex="0" role="button" aria-label="Fuse output">
+  <title>Fuse output</title><circle class="pin-hit" cx="507" cy="122" r="13"/><circle class="pin-dot" cx="507" cy="122" r="5"/>
+</g>
+<g class="pin positive" data-group="buck" data-part="fused-pos" tabindex="0" role="button" aria-label="GDKEY IN+ terminal">
+  <title>GDKEY IN+ terminal</title><circle class="pin-hit" cx="565" cy="122" r="13"/><circle class="pin-dot" cx="565" cy="122" r="5"/>
+</g>
+<g class="pin return" data-group="buck" data-part="feed-neg" tabindex="0" role="button" aria-label="GDKEY IN− terminal">
+  <title>GDKEY IN− terminal</title><circle class="pin-hit" cx="565" cy="166" r="13"/><circle class="pin-dot" cx="565" cy="166" r="5"/>
+</g>
+<g class="pin regulated" data-group="buck" data-part="rail-pos" tabindex="0" role="button" aria-label="GDKEY OUT+ terminal">
+  <title>GDKEY OUT+ terminal</title><circle class="pin-hit" cx="748" cy="122" r="13"/><circle class="pin-dot" cx="748" cy="122" r="5"/>
+</g>
+<g class="pin return" data-group="buck" data-part="rail-neg" tabindex="0" role="button" aria-label="GDKEY OUT− terminal">
+  <title>GDKEY OUT− terminal</title><circle class="pin-hit" cx="748" cy="166" r="13"/><circle class="pin-dot" cx="748" cy="166" r="5"/>
+</g>
+<g class="pin regulated" data-group="relay" data-part="rail-pos" tabindex="0" role="button" aria-label="Relay DC+ terminal">
+  <title>Relay DC+ terminal</title><circle class="pin-hit" cx="830" cy="122" r="13"/><circle class="pin-dot" cx="830" cy="122" r="5"/>
+</g>
+<g class="pin return" data-group="relay" data-part="rail-neg" tabindex="0" role="button" aria-label="Relay DC− terminal">
+  <title>Relay DC− terminal</title><circle class="pin-hit" cx="830" cy="184" r="13"/><circle class="pin-dot" cx="830" cy="184" r="5"/>
+</g>
+<g class="pin logic" data-group="relay" data-part="gpio-line" tabindex="0" role="button" aria-label="Relay IN trigger terminal">
+  <title>Relay IN trigger terminal</title><circle class="pin-hit" cx="830" cy="254" r="13"/><circle class="pin-dot" cx="830" cy="254" r="5"/>
+</g>
+<g class="pin regulated" data-group="relay" data-part="com-feed" tabindex="0" role="button" aria-label="Relay COM terminal">
+  <title>Relay COM terminal</title><circle class="pin-hit" cx="990" cy="56" r="13"/><circle class="pin-dot" cx="990" cy="56" r="5"/>
+</g>
+<g class="pin regulated" data-group="relay" data-part="switched" tabindex="0" role="button" aria-label="Relay NO terminal">
+  <title>Relay NO terminal</title><circle class="pin-hit" cx="1078" cy="244" r="13"/><circle class="pin-dot" cx="1078" cy="244" r="5"/>
+</g>
+<g class="pin logic" data-group="pi" data-part="gpio-line" tabindex="0" role="button" aria-label="ARK Pi GPIO pin 3 (GPIO22)">
+  <title>ARK Pi GPIO pin 3 (GPIO22)</title><circle class="pin-hit" cx="594" cy="254" r="13"/><circle class="pin-dot" cx="594" cy="254" r="5"/>
+</g>
+<g class="pin return" data-group="pi" data-part="gpio-return" tabindex="0" role="button" aria-label="ARK Pi GPIO pin 6 (ground)">
+  <title>ARK Pi GPIO pin 6 (ground)</title><circle class="pin-hit" cx="594" cy="372" r="13"/><circle class="pin-dot" cx="594" cy="372" r="5"/>
+</g>
+<g class="pin regulated" data-group="diode" data-part="diode-top" tabindex="0" role="button" aria-label="1N5822 cathode (striped)">
+  <title>1N5822 cathode (striped)</title><circle class="pin-hit" cx="870" cy="403" r="13"/><circle class="pin-dot" cx="870" cy="403" r="5"/>
+</g>
+<g class="pin return" data-group="diode" data-part="diode-bottom" tabindex="0" role="button" aria-label="1N5822 anode">
+  <title>1N5822 anode</title><circle class="pin-hit" cx="870" cy="449" r="13"/><circle class="pin-dot" cx="870" cy="449" r="5"/>
+</g>
+<g class="pin regulated" data-group="magnet" data-part="switched" tabindex="0" role="button" aria-label="Magnet positive lead">
+  <title>Magnet positive lead</title><circle class="pin-hit" cx="946" cy="397" r="13"/><circle class="pin-dot" cx="946" cy="397" r="5"/>
+</g>
+<g class="pin return" data-group="magnet" data-part="ground-bus" tabindex="0" role="button" aria-label="Magnet negative lead">
+  <title>Magnet negative lead</title><circle class="pin-hit" cx="1020" cy="498" r="13"/><circle class="pin-dot" cx="1020" cy="498" r="5"/>
+</g>
+</svg>
+    </div>
+    <ul class="diagram-legend" aria-label="Wire colors">
+      <li><i class="positive"></i>Battery positive</li>
+      <li><i class="regulated"></i>12 V positive</li>
+      <li><i class="return"></i>Negative / ground</li>
+      <li><i class="logic"></i>3.3 V logic</li>
+      <li>Filled dots mark wire junctions. A gap marks a crossing.</li>
+    </ul>
+    <aside class="part-detail" aria-label="Selected circuit details">
+      <div>
+        <p class="eyebrow">Selected connection</p>
+        <h4 id="part-title">GDKEY LM2596 converter</h4>
+        <p id="part-spec"></p>
+      </div>
+      <p id="part-note"></p>
+    </aside>
+    <p id="selection-announcement" class="visually-hidden" role="status"></p>
+  </section>
+  <section class="guide-section phases" aria-labelledby="build-title">
+    <h3 id="build-title">Build guide</h3>
+    <p>Have the GDKEY module, a DC multimeter, a small insulated screwdriver, the in-line fuse and holder, a locking JST-GH pigtail, heat shrink, wire strippers, and soldering tools for the splices. Use a current-limited bench supply if available.</p>
+    <article>
+      <h4><span>1</span> Pre-Assembly &amp; Voltage Calibration</h4>
+      <ol>
+        <li><strong>Prepare the bench.</strong> Remove the propellers and disconnect the flight battery. Identify the input and output terminal blocks by the markings on your board. The diagram uses <code>IN+</code>, <code>IN−</code>, <code>OUT+</code>, and <code>OUT−</code>. Leave the relay and magnet disconnected from the output.</li>
+        <li><strong>Check the limits.</strong> The listing gives <strong>4.0–40 V DC input, 1.25–37 V DC adjustable output, and 3 A peak</strong>. As a step-down converter it needs input voltage above the target output with operating headroom. The 6S pack can reach 25.2 V. The input reverse-polarity diode provides protection. Verify polarity with the meter before applying power.</li>
+        <li><strong>Power the input.</strong> Feed the input from a current-limited supply with enough headroom above 12 V, or use the fused 6S accessory branch. Connect meter probes across <code>OUT+</code> and <code>OUT−</code> in DC-voltage mode and secure them before energizing.</li>
+        <li><strong>Set the output.</strong> With a small insulated screwdriver, turn the potentiometer in small increments while watching the onboard LED voltmeter. The display requires at least 4 V input to light. Use a short press of the onboard button to toggle the display on or off. If your board indicates which voltage it is displaying, select or confirm output mode. Set <strong>12.0 V</strong> using the multimeter across the output terminals as the reference, then switch off the input.</li>
+      </ol>
+    </article>
+    <article>
+      <h4><span>2</span> Wiring &amp; Soldering</h4>
+      <ol>
+        <li><strong>Build the battery split.</strong> Use an XT60 Y harness rated for aircraft current, with the aircraft leg matching the factory wire gauge and connectors. Put the DC-rated fuse on the smaller accessory positive lead close to the split. Keep the unfused length short. Run accessory negative directly to <code>IN−</code> and the fused positive to <code>IN+</code>.</li>
+        <li><strong>Size and mark the leads.</strong> Use red for positive and black for return. Short <strong>22 AWG stranded copper</strong> leads are a starting point for the fused accessory and magnet wiring, subject to measured current, fuse coordination, bundling, temperature, and terminal fit. Use a short <strong>26–28 AWG</strong> locking, pre-crimped JST-GH pigtail for GPIO22 and its ground reference. Keep the load return on the regulator wiring.</li>
+        <li><strong>Screw in the converter and relay leads.</strong> Strip only enough insulation for each screw clamp. Seat bare strands or a correctly sized crimp ferrule if the terminal accepts it. Keep solder out of wire ends that go under screws. Tighten and tug-test each lead and check for exposed strands. The GDKEY <code>IN</code>/<code>OUT</code> terminals require no soldering. Use the relay’s screw terminals for its contact wiring and the specified connector or terminal for the coil and trigger.</li>
+        <li><strong>Splice the output branches.</strong> Bring <code>OUT+</code> to relay <code>DC+</code> and <code>COM</code>. Bring <code>OUT−</code> to relay <code>DC−</code> and magnet negative. Use a rated crimp splice or solder and individually heat-shrink the splices where leads branch. When soldering, slide the tubing on first, heat the joined conductors, feed just enough rosin-core electronics solder to wet them, let the joint cool, then shrink the tubing over all exposed metal. Run relay <code>NO</code> to magnet positive. Leave <code>NC</code> unused.</li>
+        <li><strong>Fit the flyback diode.</strong> Solder or crimp the diode across the magnet leads close to the magnet. The <strong>striped cathode goes to magnet positive</strong> at the switched <code>NO</code> side. The unstriped anode goes to magnet negative. Use the 1N5822 only if it is suitable for the measured coil current. Insulate both joints separately and add strain relief.</li>
+        <li><strong>Connect the command signal.</strong> Verify the relay’s HIGH trigger works at 3.3 V. On the ARK’s six-pin <strong>Pi GPIO</strong> connector, run pin 3 (GPIO22) to relay <code>IN</code> through the module’s appropriate signal connector. Run pin 6 (GND) to the common return at relay <code>DC−</code>. Confirm connector orientation and leave Pi GPIO pin 1 (5 V) unused. Mount the module on nonconductive standoffs, keep the LED and adjustment screw accessible, and secure wiring clear of the propellers.</li>
+      </ol>
+    </article>
+    <article>
+      <h4><span>3</span> Final Testing &amp; Safety Checks</h4>
+      <ol>
+        <li><strong>Inspect with power off.</strong> Check polarity, diode stripe, fuse location and rating, terminal grip, and continuity for each wire. Look for unintended shorts across the input and output rails. Cover exposed splices and secure the harness so it cannot strain the screw terminals.</li>
+        <li><strong>Test the relay first.</strong> Keep the magnet disconnected and verify <code>COM</code>/<code>NO</code> is open at power-up and after reboot. Test the toggle in live mode by measuring the switched voltage between <code>NO</code> and return with a suitable test load. Verify OFF at startup and shutdown with the relay jumper set to HIGH. Use voltage mode on energized circuits. Resolve any floating trigger before you attach the magnet.</li>
+        <li><strong>Test the load.</strong> Power down to attach the magnet, then test pickup and release with the can supported and propellers removed. Measure loaded output voltage and current with the relay and magnet on. Measure current in series with the appropriate lead or with a suitable DC clamp meter. Never put a meter in current mode across the supply. Check both the 12 V load and the battery-side accessory current, including startup. Select the fuse to tolerate normal startup current while protecting the smallest downstream branch wire, and confirm its DC voltage and interrupt ratings.</li>
+        <li><strong>Check heat and link loss.</strong> Test for the longest planned hold. The listing calls for airflow or added heat dissipation <strong>above 15 W</strong> (over 1.25 A at 12 V). The 3 A rating is peak, and even below 15 W the actual continuous capability depends on temperature and mounting. Verify stable voltage and temperature in the final mounting position. With the load supported, disconnect Wi-Fi and verify the expected behavior. During a network interruption, the Pi service keeps the last command while it runs. Power loss or service shutdown can release the can.</li>
+      </ol>
+    </article>
+  </section>
+  <nav class="guide-sources" aria-label="Hardware references">
+    <a href="https://www.amazon.com/dp/B0H2J34PM7">GDKEY module listing</a>
+    <a href="https://www.ti.com/product/LM2596">TI regulator data</a>
+    <a href="https://docs.px4.io/main/en/flight_controller/ark_pi6x#pi-gpio-6-pin-jst-gh">ARK connector pinout</a>
+    <a href="https://diyables.io/products/1-channel-12v-relay-module-optocoupler-isolation-high-low-trigger">DIYables relay</a>
+  </nav>
+</section>
+  </main>
+  <script>
+    "use strict";
+
+    const panel = document.querySelector("#panel");
+    const mode = document.querySelector("#mode");
+    const state = document.querySelector("#state");
+    const toggle = document.querySelector("#toggle");
+    const notice = document.querySelector("#notice");
+    let current = null;
+    let requesting = false;
+
+    function render(message = "") {
+      panel.dataset.mode = current ? (current.enabled ? "on" : "off") : "unknown";
+      mode.textContent = current ? (current.live ? "Live GPIO" : "Simulation") : "Connection unavailable";
+      state.textContent = current ? (current.enabled ? "ON" : "OFF") : "Unknown";
+      toggle.textContent = current ? (current.enabled ? "Turn magnet off" : "Turn magnet on")
+                                   : "Control unavailable";
+      toggle.disabled = !current || requesting;
+      notice.textContent = message || (current?.live ? "Shows the GPIO command. The relay and grip are not sensed."
+                                                    : "Simulated relay. No hardware is driven.");
+    }
+
+    async function exchange(enabled) {
+      if (requesting) return;
+      requesting = true;
+      toggle.disabled = true;
+      let message = "";
+      const abort = new AbortController();
+      const timeout = window.setTimeout(() => abort.abort(), 1800);
+      try {
+        const options = { cache: "no-store", signal: abort.signal };
+        if (enabled !== undefined) {
+          options.method = "POST";
+          options.headers = { "Content-Type": "application/json", "X-Magnet-Control": "1" };
+          options.body = JSON.stringify({ enabled });
+        }
+        const response = await fetch("/api/state", options);
+        if (!response.ok) throw new Error("Controller unavailable");
+        const data = await response.json();
+        if (typeof data.enabled !== "boolean" || typeof data.live !== "boolean") {
+          throw new Error("Unexpected status");
+        }
+        current = data;
+      } catch {
+        current = null;
+        message = "The relay may still be on. Reconnect and check its state before commanding it.";
+      } finally {
+        window.clearTimeout(timeout);
+        requesting = false;
+        render(message);
+      }
+    }
+
+    toggle.addEventListener("click", () => {
+      if (current) exchange(!current.enabled);
+    });
+    if (location.hostname === "127.0.0.1" && location.protocol === "http:") {
+      exchange();
+      window.setInterval(() => exchange(), 1500);
+    } else {
+      mode.textContent = "Documentation preview";
+      notice.textContent = "Open the app on the Navigator laptop through the local SSH tunnel to access controls.";
+    }
+const controlTab = document.querySelector("#control-tab");
+const circuitTab = document.querySelector("#circuit-tab");
+const tabs = [controlTab, circuitTab];
+
+function activateTab(tab, focus = false) {
+  for (const item of tabs) {
+    const active = item === tab;
+    item.setAttribute("aria-selected", String(active));
+    item.tabIndex = active ? 0 : -1;
+    document.getElementById(item.getAttribute("aria-controls")).hidden = !active;
+  }
+  if (focus) tab.focus();
+}
+
+function selectTab(tab) {
+  const hash = tab === circuitTab ? "#circuit" : "#control";
+  if (location.hash !== hash) history.pushState(null, "", hash);
+  activateTab(tab, true);
+}
+
+function restoreTab() {
+  activateTab(location.hash === "#circuit" ? circuitTab : controlTab);
+}
+
+for (const tab of tabs) {
+  tab.addEventListener("click", () => selectTab(tab));
+  tab.addEventListener("keydown", (event) => {
+    const destinations = { ArrowLeft: tabs[1 - tabs.indexOf(tab)], ArrowRight: tabs[1 - tabs.indexOf(tab)],
+                           Home: controlTab, End: circuitTab };
+    const next = destinations[event.key];
+    if (!next || !tabs.includes(next)) return;
+    event.preventDefault();
+    selectTab(next);
+  });
+}
+window.addEventListener("popstate", restoreTab);
+window.addEventListener("hashchange", restoreTab);
+restoreTab();
+
+const details = {
+  battery: ["Approved 6S battery", "Up to 25.2 V DC", "Power the accessories and aircraft from the same approved pack. Disconnect it before making wiring changes."],
+  split: ["XT60 parallel split", "Two parallel branches", "Preserve the factory aircraft leg. Fuse the accessory positive lead close to its takeoff."],
+  fuse: ["F1 accessory fuse", "Battery side · DC-rated", "Choose the fuse from measured accessory startup current and the smallest branch wire. Keep the unfused lead short."],
+  buck: ["GDKEY LM2596 converter", "4.0–40 V in · 1.25–37 V adjustable out · 3 A peak", "Set 12.0 V at OUT with a multimeter and the potentiometer. The LED requires at least 4 V input and a short press toggles it. Add cooling above 15 W."],
+  "buck-display": ["GDKEY LED voltmeter", "Requires ≥4 V input to light", "Watch the display while adjusting. Confirm 12.0 V on a multimeter directly across OUT+ and OUT−."],
+  "buck-trim": ["GDKEY adjustment potentiometer", "Target 12.0 V at OUT", "Disconnect the relay and magnet. Use a small insulated screwdriver and adjust in small increments."],
+  "buck-button": ["GDKEY display button", "Short press toggles the LED display", "The button changes display visibility. Verify voltage at the output terminals before wiring or handling the load."],
+  airframe: ["Factory aircraft input", "6S pack voltage", "Retain the stock power lead, gauge and connector."],
+  pi: ["ARK Pi6X Flow · Pi GPIO", "Pin 3 GPIO22 · pin 6 GND", "Use the six-pin JST-GH port. Confirm pin orientation, select HIGH on the relay, and leave the Pi's 5 V pin unused."],
+  relay: ["DIYables relay", "12 V supply · 3.3 V HIGH trigger", "Use DC+ and DC− for the module supply, IN for GPIO22, and COM/NO to switch magnet positive. NC is unused."],
+  diode: ["D1 flyback diode", "1N5822 if rated for the measured coil", "Install across the magnet leads. The striped cathode lands on switched positive at the magnet, and the anode lands on magnet negative."],
+  magnet: ["TOMSHIELE electromagnet", "12 V DC", "Measure coil current and confirm release with the load supported. Relay NO feeds positive, and OUT− returns negative."],
+  "pack-pos": ["Battery positive", "6S · up to 25.2 V DC", "Use the factory wire gauge on this shared portion of the XT60 path."],
+  "pack-neg": ["Battery negative", "Main battery return", "Use the factory gauge on the shared return. Verify polarity at both XT60 outputs."],
+  "feed-pos": ["Accessory positive ahead of F1", "6S pack voltage", "Place F1 near the XT60 takeoff. Keep this unfused lead as short as practical."],
+  "fused-pos": ["F1 output to GDKEY IN+", "Fused 6S positive", "Clamp the stripped accessory lead under IN+. Keep solder out of the screw clamp."],
+  "feed-neg": ["Accessory return to GDKEY IN−", "Battery negative", "Run directly from the XT60 accessory return and clamp the stripped lead at IN−."],
+  "air-pos": ["Aircraft positive", "6S pack voltage", "Preserve the factory aircraft wiring and wire gauge."],
+  "air-neg": ["Aircraft return", "Battery negative", "Preserve the factory aircraft negative lead."],
+  "rail-pos": ["GDKEY OUT+ to relay DC+", "Regulated 12.0 V DC", "This powers the relay module. Make a separate branch from the same regulated rail to COM."],
+  "com-feed": ["12 V branch to relay COM", "Regulated 12.0 V DC", "Splice from OUT+. COM connects to NO when the relay energizes."],
+  "rail-neg": ["GDKEY OUT− to relay DC−", "Common 0 V", "Join relay DC−, magnet return, and Pi signal ground on the regulated return side."],
+  "gpio-line": ["GPIO22 to relay IN", "3.3 V active HIGH", "Use pin 3 on the six-pin Pi GPIO connector. This signal triggers the relay module."],
+  "gpio-return": ["Pi pin 6 to common ground", "Signal reference · 0 V", "Connect to the relay/regulator return. Route the magnet current directly back to the regulator."],
+  "ground-bus": ["Regulator and magnet return", "Common 0 V", "Connect OUT−, relay DC−, magnet negative, and the diode anode. The blue signal crosses this line without a junction."],
+  switched: ["Relay NO to magnet positive", "12 V when commanded ON", "Leave NC unused. The diode stripe also connects to this switched lead."],
+  "diode-top": ["Flyback diode striped end", "Cathode · switched positive", "Join to the magnet positive lead after relay NO."],
+  "diode-bottom": ["Flyback diode unstriped end", "Anode · return", "Join to the magnet negative lead near the coil."]
+};
+
+const partElements = [...document.querySelectorAll("#circuit-panel [data-part]")];
+const title = document.querySelector("#part-title");
+const spec = document.querySelector("#part-spec");
+const note = document.querySelector("#part-note");
+const announcement = document.querySelector("#selection-announcement");
+let selectedPart = "buck";
+let selectedLabel = null;
+
+function showPart(key, pinLabel = null) {
+  const selectedWire = document.querySelector(`.wire[data-part="${key}"]`);
+  const endpoints = selectedWire ? selectedWire.dataset.group.split(" ") : [];
+  const [label, signal, instructions] = details[key];
+  title.textContent = pinLabel || label;
+  spec.textContent = signal;
+  note.textContent = instructions;
+  for (const item of partElements) {
+    const current = item.dataset.part === key;
+    const related = (item.dataset.group || "").split(" ").includes(key)
+                    || (item.classList.contains("board") && (endpoints.includes(item.dataset.part)
+                        || (key.startsWith("buck-") && item.dataset.part === "buck")));
+    item.classList.toggle("is-current", current);
+    item.classList.toggle("is-related", related);
+  }
+}
+
+function pinPart(key, label) {
+  selectedPart = key;
+  selectedLabel = label;
+  for (const item of partElements) {
+    item.setAttribute("aria-pressed", String(item.dataset.part === key));
+  }
+  showPart(key, label);
+  announcement.textContent = (label || details[key][0]) + ". " + details[key][1];
+}
+
+for (const item of partElements) {
+  const key = item.dataset.part;
+  const label = item.getAttribute("aria-label");
+  function previewPart() {
+    showPart(key, label);
+  }
+  item.addEventListener("pointerenter", previewPart);
+  item.addEventListener("pointerleave", () => showPart(selectedPart, selectedLabel));
+  item.addEventListener("focus", previewPart);
+  item.addEventListener("blur", () => showPart(selectedPart, selectedLabel));
+  item.addEventListener("click", () => pinPart(key, label));
+  if (item.tagName.toLowerCase() === "g") {
+    item.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        pinPart(key, label);
+      }
+    });
+  }
+}
+pinPart(selectedPart);
+  </script>
+</body>
+</html>
